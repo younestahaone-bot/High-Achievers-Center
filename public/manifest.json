@@ -1,0 +1,11 @@
+{
+  "name": "منصة المعلم الخاصة",
+  "short_name": "منصة المعلم",
+  "description": "منصة تعليمية خاصة لإدارة المجموعات والفيديوهات والكتب والبث المباشر والامتحانات",
+  "start_url": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#070d1d",
+  "theme_color": "#4f46e5"
+}
