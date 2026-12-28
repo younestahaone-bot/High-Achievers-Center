@@ -1,1405 +1,239 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { GraduationCap, Eye, EyeOff, Lock, Phone } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import {
-  Layers,
-  LayoutGrid,
-  KeyRound,
-  Radar,
-  SlidersHorizontal,
-  LogOut,
-  Send,
-  RefreshCw,
-  Plus,
-  Trash2,
-  UserPlus,
-  Radio,
-  AlertTriangle,
-  Save,
-  Video,
-  BookOpen,
-  Camera,
-  Settings,
-  X,
-  Lock,
-} from 'lucide-react';
 
-const GRADES = [
-  'أولى إعدادي',
-  'ثانية إعدادي',
-  'ثالثة إعدادي',
-  'أولى ثانوي',
-  'ثانية ثانوي',
-  'ثالثة ثانوي',
-] as const;
-
-type ContentKind = 'video' | 'live' | 'book' | 'captured';
-type TargetScope = 'grade' | 'group' | 'student';
-type TabId = 'monitor' | 'groups' | 'content' | 'exams' | 'controls';
-
-interface TeacherSettings {
-  id: number;
-  teacher_name: string;
-  subject: string;
-  platform_code: string;
-  show_free_videos: boolean;
-  show_paid_videos: boolean;
-  show_live: boolean;
-  show_books: boolean;
-  allow_exams: boolean;
-  allow_direct_chat: boolean;
-  allow_direct_calls: boolean;
-}
-
-interface Group {
-  id: string;
-  name: string;
-  grade: string;
-  days: string;
-  time_from: string;
-  time_to: string;
-  session_number: number;
-}
-
-interface Student {
-  id: string;
-  name: string;
-  phone: string;
-  password?: string;
-  group_id: string | null;
-  grade: string;
-  active: boolean;
-}
-
-interface ContentItem {
-  id: string;
-  kind: ContentKind;
-  title: string;
-  description: string | null;
-  meta: string | null;
-  file_url: string | null;
-  is_paid: boolean;
-  price: number;
-  target_scope: TargetScope;
-  target_id: string;
-  is_live_now: boolean;
-}
-
-interface Exam {
-  id: string;
-  title: string;
-  group_id: string;
-  duration_min: number;
-  shuffle_questions: boolean;
-  shuffle_options: boolean;
-}
-
-interface ExamQuestion {
-  id: string;
-  exam_id: string;
-  question_text: string;
-  options: string[];
-  correct_index: number;
-  sort_order: number;
-}
-
-interface ExamCode {
-  id: string;
-  code: string;
-  student_id: string;
-  group_id: string;
-  exam_id: string;
-  session_number: number;
-  sent_at: string | null;
-  used: boolean;
-}
-
-interface LiveSession {
-  id: string;
-  exam_id: string;
-  group_id: string;
-  student_id: string;
-  status: 'in_progress' | 'submitted';
-  answered_count: number;
-  total_questions: number;
-  score: number | null;
-  tab_warnings: number;
-}
-
-const DEFAULT_SETTINGS: TeacherSettings = {
-  id: 1,
-  teacher_name: 'أ. كريم عبدالرحمن',
-  subject: 'الفيزياء',
-  platform_code: '10',
-  show_free_videos: true,
-  show_paid_videos: true,
-  show_live: true,
-  show_books: true,
-  allow_exams: true,
-  allow_direct_chat: true,
-  allow_direct_calls: true,
-};
-
-const KIND_LABELS: Record<ContentKind, string> = {
-  video: 'فيديو شرح',
-  live: 'بث لايف',
-  book: 'كتاب / ملزمة PDF',
-  captured: 'شرح مع تصوير',
-};
-
-const TOGGLE_ITEMS: { key: keyof Pick<
-  TeacherSettings,
-  | 'show_free_videos'
-  | 'show_paid_videos'
-  | 'show_live'
-  | 'show_books'
-  | 'allow_exams'
-  | 'allow_direct_chat'
-  | 'allow_direct_calls'
->; label: string; desc: string }[] = [
-  { key: 'show_free_videos', label: 'الفيديوهات المجانية', desc: 'إظهار دروس الشرح المجانية للطلاب' },
-  { key: 'show_paid_videos', label: 'الفيديوهات المدفوعة', desc: 'إظهار الدروس الخاصة والمدفوعة' },
-  { key: 'show_live', label: 'البث المباشر (اللايف)', desc: 'السماح للطالب بدخول غرف البث المباشر' },
-  { key: 'show_books', label: 'الكتب والملازم PDF', desc: 'إظهار قارئ الكتب والمذكرات للطلاب' },
-  { key: 'allow_exams', label: 'دخول الامتحانات', desc: 'فتح خانة إدخال كود الامتحان للطالب' },
-  { key: 'allow_direct_chat', label: 'الرسائل المباشرة', desc: 'تفعيل الشات الفردي بين الطالب والمعلم' },
-  { key: 'allow_direct_calls', label: 'المكالمات المباشرة', desc: 'إظهار أزرار مكالمة الصوت والفيديو' },
-];
-
-export default function TeacherPage() {
+export default function LoginPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<TabId>('monitor');
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [noticeType, setNoticeType] = useState<'ok' | 'err'>('ok');
+  const [tab, setTab] = useState<'teacher' | 'student'>('teacher');
+
+  const [teacherCode, setTeacherCode] = useState('');
+  const [showTeacherCode, setShowTeacherCode] = useState(false);
+
+  const [studentPhone, setStudentPhone] = useState('');
+  const [studentPassword, setStudentPassword] = useState('');
+  const [showStudentPassword, setShowStudentPassword] = useState(false);
+
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [settings, setSettings] = useState<TeacherSettings>(DEFAULT_SETTINGS);
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [contents, setContents] = useState<ContentItem[]>([]);
-  const [exams, setExams] = useState<Exam[]>([]);
-  const [questions, setQuestions] = useState<ExamQuestion[]>([]);
-  const [codes, setCodes] = useState<ExamCode[]>([]);
-  const [sessions, setSessions] = useState<LiveSession[]>([]);
-
-  const [currentPin, setCurrentPin] = useState('');
-  const [newPin, setNewPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-
-  const [gName, setGName] = useState('');
-  const [gGrade, setGGrade] = useState<string>(GRADES[3]);
-  const [gDays, setGDays] = useState('');
-  const [gFrom, setGFrom] = useState('4:00 م');
-  const [gTo, setGTo] = useState('6:00 م');
-
-  const [sName, setSName] = useState('');
-  const [sPhone, setSPhone] = useState('');
-  const [sPassword, setSPassword] = useState('');
-  const [sGroupId, setSGroupId] = useState('');
-
-  const [cKind, setCKind] = useState<ContentKind>('video');
-  const [cTitle, setCTitle] = useState('');
-  const [cDesc, setCDesc] = useState('');
-  const [cMeta, setCMeta] = useState('');
-  const [cUrl, setCUrl] = useState('');
-  const [cPaid, setCPaid] = useState(false);
-  const [cPrice, setCPrice] = useState('0');
-  const [cScope, setCScope] = useState<TargetScope>('grade');
-  const [cTargetId, setCTargetId] = useState<string>(GRADES[3]);
-
-  const [eTitle, setETitle] = useState('');
-  const [eGroupId, setEGroupId] = useState('');
-  const [eDuration, setEDuration] = useState('15');
-  const [eShuffleQ, setEShuffleQ] = useState(true);
-  const [eShuffleO, setEShuffleO] = useState(true);
-
-  const [qExamId, setQExamId] = useState('');
-  const [qText, setQText] = useState('');
-  const [qOpt0, setQOpt0] = useState('');
-  const [qOpt1, setQOpt1] = useState('');
-  const [qOpt2, setQOpt2] = useState('');
-  const [qOpt3, setQOpt3] = useState('');
-  const [qCorrect, setQCorrect] = useState(0);
-
-  const showMsg = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
-    setNotice(msg);
-    setNoticeType(type);
-    setTimeout(() => setNotice(''), 5000);
-  }, []);
-
-  const loadAll = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
+  async function handleTeacherLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
     setLoading(true);
-    const [setRes, gRes, stRes, cRes, eRes, qRes, codeRes, sessRes] = await Promise.all([
-      supabase.from('teacher_settings').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('groups').select('*').order('created_at', { ascending: false }),
-      supabase.from('students').select('*').order('created_at', { ascending: false }),
-      supabase.from('contents').select('*').order('created_at', { ascending: false }),
-      supabase.from('exams').select('*').order('created_at', { ascending: false }),
-      supabase.from('exam_questions').select('*').order('sort_order', { ascending: true }),
-      supabase.from('exam_codes').select('*').order('created_at', { ascending: false }),
-      supabase.from('exam_sessions').select('*').order('started_at', { ascending: false }),
-    ]);
-
-    if (setRes.data) setSettings(setRes.data as TeacherSettings);
-    if (gRes.data) {
-      setGroups(gRes.data as Group[]);
-      if (gRes.data.length > 0) {
-        setSGroupId((prev) => prev || gRes.data[0].id);
-        setEGroupId((prev) => prev || gRes.data[0].id);
+    try {
+      if (!isSupabaseConfigured) {
+        if (teacherCode.trim() === '10') {
+          sessionStorage.setItem('tp_role', 'teacher');
+          router.push('/teacher');
+          return;
+        }
+        setError('في وضع المعاينة أدخل الرقم السري (10) أو اربط مفاتيح Supabase في Vercel.');
+        return;
       }
+      const { data, error: dbErr } = await supabase
+        .from('teacher_settings')
+        .select('platform_code')
+        .eq('id', 1)
+        .single();
+      if (dbErr || !data) {
+        setError('تعذر الاتصال بقاعدة البيانات.');
+        return;
+      }
+      if (teacherCode.trim() !== data.platform_code) {
+        setError('الرقم السري للمعلم غير صحيح.');
+        return;
+      }
+      sessionStorage.setItem('tp_role', 'teacher');
+      router.push('/teacher');
+    } finally {
+      setLoading(false);
     }
-    if (stRes.data) setStudents(stRes.data as Student[]);
-    if (cRes.data) setContents(cRes.data as ContentItem[]);
-    if (eRes.data) {
-      setExams(eRes.data as Exam[]);
-      if (eRes.data.length > 0) setQExamId((prev) => prev || eRes.data[0].id);
-    }
-    if (qRes.data) setQuestions(qRes.data as ExamQuestion[]);
-    if (codeRes.data) setCodes(codeRes.data as ExamCode[]);
-    if (sessRes.data) setSessions(sessRes.data as LiveSession[]);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    loadAll();
-
-    const channel = supabase
-      .channel('teacher-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_sessions' }, loadAll)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'contents' }, loadAll)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'teacher_settings' }, loadAll)
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [loadAll]);
-
-  function ensureLive(): boolean {
-    if (!isSupabaseConfigured) {
-      showMsg('أضف مفاتيح Supabase في إعدادات Vercel ثم اعمل Redeploy لتفعيل الحفظ الحقيقي.', 'err');
-      return false;
-    }
-    return true;
   }
 
-  async function handleChangeTeacherPin(e: React.FormEvent) {
+  async function handleStudentLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (!ensureLive()) return;
-    if (currentPin.trim() !== settings.platform_code) {
-      return showMsg('الرقم السري الحالي غير صحيح.', 'err');
-    }
-    if (newPin.trim().length < 2) {
-      return showMsg('اكتب رقماً سرياً جديداً (حرفين/رقمين على الأقل).', 'err');
-    }
-    if (newPin.trim() !== confirmPin.trim()) {
-      return showMsg('تأكيد الرقم السري غير مطابق.', 'err');
-    }
-    const { error } = await supabase
-      .from('teacher_settings')
-      .update({
-        platform_code: newPin.trim(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 1);
-    if (error) return showMsg('تعذر تغيير الرقم السري: ' + error.message, 'err');
-    setSettings((p) => ({ ...p, platform_code: newPin.trim() }));
-    setCurrentPin('');
-    setNewPin('');
-    setConfirmPin('');
-    setSettingsOpen(false);
-    showMsg('تم تغيير الرقم السري للمعلم بنجاح!');
-  }
+    setError('');
+    const phone = studentPhone.trim();
+    const pass = studentPassword.trim();
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    const { error } = await supabase
-      .from('teacher_settings')
-      .update({
-        teacher_name: settings.teacher_name.trim(),
-        subject: settings.subject.trim(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 1);
-    if (error) return showMsg('تعذر حفظ البيانات.', 'err');
-    showMsg('تم حفظ بيانات المنصة!');
-  }
-
-  async function handleAddGroup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    if (!gName.trim() || !gDays.trim()) {
-      showMsg('اكتب اسم المجموعة والأيام.', 'err');
+    if (!phone || !pass) {
+      setError('أدخل رقم الهاتف والرقم السري.');
       return;
     }
-    const { error } = await supabase.from('groups').insert({
-      name: gName.trim(),
-      grade: gGrade,
-      days: gDays.trim(),
-      time_from: gFrom.trim(),
-      time_to: gTo.trim(),
-    });
-    if (error) return showMsg('تعذر إضافة المجموعة: ' + error.message, 'err');
-    setGName('');
-    setGDays('');
-    showMsg('تمت إضافة المجموعة بنجاح!');
-    loadAll();
-  }
 
-  async function handleDeleteGroup(id: string) {
-    if (!ensureLive()) return;
-    const { error } = await supabase.from('groups').delete().eq('id', id);
-    if (error) return showMsg('تعذر حذف المجموعة.', 'err');
-    showMsg('تم حذف المجموعة.');
-    loadAll();
-  }
+    setLoading(true);
+    try {
+      if (!isSupabaseConfigured) {
+        sessionStorage.setItem('tp_role', 'student');
+        sessionStorage.setItem('tp_student_phone', phone);
+        router.push('/student');
+        return;
+      }
 
-  async function handleAddStudent(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    const group = groups.find((g) => g.id === sGroupId);
-    if (!sName.trim() || !sPhone.trim() || !sPassword.trim() || !group) {
-      showMsg('اكتب اسم الطالب ورقم هاتفه والرقم السري واختر المجموعة.', 'err');
-      return;
+      const { data, error: dbErr } = await supabase
+        .from('students')
+        .select('id, name, phone, grade, group_id, active, password')
+        .eq('phone', phone)
+        .single();
+
+      if (dbErr || !data) {
+        setError('رقم الهاتف غير مسجل على المنصة.');
+        return;
+      }
+      if (!data.active) {
+        setError('هذا الحساب موقوف حالياً، تواصل مع المعلم.');
+        return;
+      }
+      if (pass !== data.password) {
+        setError('الرقم السري غير صحيح.');
+        return;
+      }
+
+      const safeStudent = {
+        id: data.id,
+        name: data.name,
+        phone: data.phone,
+        grade: data.grade,
+        group_id: data.group_id,
+        active: data.active,
+      };
+      sessionStorage.setItem('tp_role', 'student');
+      sessionStorage.setItem('tp_student', JSON.stringify(safeStudent));
+      router.push('/student');
+    } finally {
+      setLoading(false);
     }
-    const { error } = await supabase.from('students').insert({
-      name: sName.trim(),
-      phone: sPhone.trim(),
-      password: sPassword.trim(),
-      group_id: group.id,
-      grade: group.grade,
-      active: true,
-    });
-    if (error) return showMsg('تعذر إضافة الطالب (تأكد من تشغيل SQL عمود password وأن الرقم غير مكرر).', 'err');
-    setSName('');
-    setSPhone('');
-    setSPassword('');
-    showMsg('تم تسجيل الطالب برقم هاتفه ورقمه السري بنجاح!');
-    loadAll();
-  }
-
-  async function handleResetStudentPassword(id: string, name: string) {
-    if (!ensureLive()) return;
-    const nextPass = window.prompt(`اكتب الرقم السري الجديد للطالب ${name}:`, '1234');
-    if (!nextPass || !nextPass.trim()) return;
-    const { error } = await supabase
-      .from('students')
-      .update({ password: nextPass.trim() })
-      .eq('id', id);
-    if (error) return showMsg('تعذر تحديث الرقم السري للطالب.', 'err');
-    showMsg(`تم تحديث الرقم السري للطالب ${name}!`);
-    loadAll();
-  }
-
-  async function handleDeleteStudent(id: string) {
-    if (!ensureLive()) return;
-    const { error } = await supabase.from('students').delete().eq('id', id);
-    if (error) return showMsg('تعذر حذف الطالب.', 'err');
-    showMsg('تم حذف الطالب.');
-    loadAll();
-  }
-
-  async function handleAddContent(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    if (!cTitle.trim() || !cTargetId.trim()) {
-      showMsg('اكتب عنوان المحتوى وحدد الجهة المستهدفة.', 'err');
-      return;
-    }
-    const { error } = await supabase.from('contents').insert({
-      kind: cKind,
-      title: cTitle.trim(),
-      description: cDesc.trim() || null,
-      meta: cMeta.trim() || null,
-      file_url: cUrl.trim() || null,
-      is_paid: cPaid,
-      price: cPaid ? Number(cPrice) || 0 : 0,
-      target_scope: cScope,
-      target_id: cTargetId,
-      is_live_now: cKind === 'live',
-    });
-    if (error) return showMsg('تعذر إضافة المحتوى: ' + error.message, 'err');
-    setCTitle('');
-    setCDesc('');
-    setCMeta('');
-    setCUrl('');
-    showMsg('تم نشر المحتوى بنجاح!');
-    loadAll();
-  }
-
-  async function handleToggleLive(item: ContentItem) {
-    if (!ensureLive()) return;
-    const { error } = await supabase
-      .from('contents')
-      .update({ is_live_now: !item.is_live_now })
-      .eq('id', item.id);
-    if (error) return showMsg('تعذر تحديث حالة البث.', 'err');
-    showMsg(!item.is_live_now ? 'تم تشغيل البث المباشر!' : 'تم إيقاف البث المباشر.');
-    loadAll();
-  }
-
-  async function handleDeleteContent(id: string) {
-    if (!ensureLive()) return;
-    const { error } = await supabase.from('contents').delete().eq('id', id);
-    if (error) return showMsg('تعذر حذف المحتوى.', 'err');
-    showMsg('تم حذف المحتوى.');
-    loadAll();
-  }
-
-  async function handleAddExam(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    if (!eTitle.trim() || !eGroupId) {
-      showMsg('اكتب عنوان الامتحان واختر المجموعة.', 'err');
-      return;
-    }
-    const { error } = await supabase.from('exams').insert({
-      title: eTitle.trim(),
-      group_id: eGroupId,
-      duration_min: Math.max(1, Number(eDuration) || 15),
-      shuffle_questions: eShuffleQ,
-      shuffle_options: eShuffleO,
-    });
-    if (error) return showMsg('تعذر إنشاء الامتحان: ' + error.message, 'err');
-    setETitle('');
-    showMsg('تم إنشاء الامتحان بنجاح! تقدر تضيف أسئلته دلوقتي.');
-    loadAll();
-  }
-
-  async function handleAddQuestion(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ensureLive()) return;
-    const opts = [qOpt0, qOpt1, qOpt2, qOpt3].map((o) => o.trim()).filter(Boolean);
-    if (!qExamId || !qText.trim() || opts.length < 2) {
-      showMsg('اختر الامتحان واكتب نص السؤال واختيارين على الأقل.', 'err');
-      return;
-    }
-    const safeCorrect = qCorrect < opts.length ? qCorrect : 0;
-    const existingCount = questions.filter((q) => q.exam_id === qExamId).length;
-    const { error } = await supabase.from('exam_questions').insert({
-      exam_id: qExamId,
-      question_text: qText.trim(),
-      options: opts,
-      correct_index: safeCorrect,
-      sort_order: existingCount + 1,
-    });
-    if (error) return showMsg('تعذر حفظ السؤال: ' + error.message, 'err');
-    setQText('');
-    setQOpt0('');
-    setQOpt1('');
-    setQOpt2('');
-    setQOpt3('');
-    setQCorrect(0);
-    showMsg('تمت إضافة السؤال بنجاح!');
-    loadAll();
-  }
-
-  async function handleRenewCodes(groupId: string, examId: string) {
-    if (!ensureLive()) return;
-    if (!examId) {
-      showMsg('أنشئ امتحاناً للمجموعة أولاً قبل توليد الأكواد.', 'err');
-      return;
-    }
-    const { data, error } = await supabase.rpc('renew_group_exam_codes', {
-      p_group_id: groupId,
-      p_exam_id: examId,
-    });
-    if (error) return showMsg('تعذر تجديد الأكواد: ' + error.message, 'err');
-    showMsg(`تم فتح جلسة جديدة وتوليد ${data} كود فريد صالح لامتحان واحد!`);
-    loadAll();
-  }
-
-  async function handleBulkSend(groupId: string) {
-    if (!ensureLive()) return;
-    const { data, error } = await supabase.rpc('bulk_send_group_codes', {
-      p_group_id: groupId,
-    });
-    if (error) return showMsg('حدث خطأ أثناء إرسال الأكواد: ' + error.message, 'err');
-    showMsg(`تم إرسال ${data} رسالة فردية — كل طالب وصله كوده الخاص فقط!`);
-    loadAll();
-  }
-
-  async function handleSendWarning(studentId: string) {
-    if (!ensureLive()) return;
-    const { error } = await supabase.from('direct_messages').insert({
-      student_id: studentId,
-      sender: 'teacher',
-      body: 'تنبيه من المعلم: برجاء البقاء داخل شاشة الامتحان وعدم فتح أي تبويب آخر.',
-    });
-    if (error) return showMsg('تعذر إرسال التنبيه.', 'err');
-    showMsg('تم إرسال تنبيه فوري للطالب!');
-  }
-
-  async function handleToggleSetting(
-    key: keyof Pick<
-      TeacherSettings,
-      | 'show_free_videos'
-      | 'show_paid_videos'
-      | 'show_live'
-      | 'show_books'
-      | 'allow_exams'
-      | 'allow_direct_chat'
-      | 'allow_direct_calls'
-    >
-  ) {
-    if (!ensureLive()) return;
-    const nextVal = !settings[key];
-    setSettings((prev) => ({ ...prev, [key]: nextVal }));
-    const { error } = await supabase
-      .from('teacher_settings')
-      .update({ [key]: nextVal, updated_at: new Date().toISOString() })
-      .eq('id', 1);
-    if (error) {
-      setSettings((prev) => ({ ...prev, [key]: !nextVal }));
-      return showMsg('تعذر تحديث الإعداد.', 'err');
-    }
-    showMsg('تم تحديث شاشة الطالب لحظياً!');
-  }
-
-  const tabs: { id: TabId; label: string; icon: typeof Radar }[] = [
-    { id: 'monitor', label: 'مراقبة الامتحان لايف', icon: Radar },
-    { id: 'groups', label: 'المجموعات والطلاب', icon: Layers },
-    { id: 'content', label: 'المحتوى واللايف والكتب', icon: LayoutGrid },
-    { id: 'exams', label: 'الأكواد والامتحانات', icon: KeyRound },
-    { id: 'controls', label: 'التحكم في شاشة الطالب', icon: SlidersHorizontal },
-  ];
-
-  const activeNow = sessions.filter((s) => s.status === 'in_progress').length;
-  const submittedCount = sessions.filter((s) => s.status === 'submitted').length;
-  const notStartedCount = Math.max(0, students.length - activeNow - submittedCount);
-
-  const studentName = (id: string) => students.find((s) => s.id === id)?.name || 'طالب';
-  const groupName = (id: string | null) => groups.find((g) => g.id === id)?.name || 'بدون مجموعة';
-  const examTitle = (id: string) => exams.find((x) => x.id === id)?.title || 'امتحان';
-
-  function targetLabel(c: ContentItem) {
-    if (c.target_scope === 'grade') return `صف: ${c.target_id}`;
-    if (c.target_scope === 'group') return `مجموعة: ${groupName(c.target_id)}`;
-    return `طالب: ${studentName(c.target_id)}`;
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-20 glass-card rounded-none border-x-0 border-t-0">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-extrabold text-sm sm:text-base text-slate-100">لوحة المعلم الخاصة</h1>
-            <p className="text-[11px] text-slate-400">
-              {isSupabaseConfigured
-                ? loading
-                  ? 'جاري تحديث البيانات الحية...'
-                  : 'متصل بقاعدة البيانات الحية (Realtime)'
-                : 'وضع المعاينة — أضف مفاتيح Supabase في Vercel'}
-            </p>
+    <main className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-md glass-card rounded-3xl overflow-hidden">
+        <div className="p-6 text-center bg-gradient-to-l from-indigo-700/80 to-blue-600/70">
+          <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 mx-auto flex items-center justify-center mb-3">
+            <GraduationCap className="w-8 h-8 text-white" />
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-
-                   <Settings className="w-4 h-4" /> إعدادات المنصة
-            </button>
-            <button
-              onClick={() => {
-                sessionStorage.clear();
-                router.push('/');
-              }}
-              className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5"
-            >
-              <LogOut className="w-4 h-4" /> خروج
-            </button>
-          </div>
+          <h1 className="text-xl font-extrabold text-white">منصة المعلم الخاصة</h1>
+          <p className="text-xs text-indigo-100 mt-1">تعمل على الهاتف والتابلت واللابتوب</p>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 py-2 flex gap-1.5 overflow-x-auto border-t border-slate-700/40">
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition ${
-                  tab === t.id
-                    ? 'bg-indigo-600/30 text-indigo-200 border-indigo-400/40'
-                    : 'text-slate-300 border-transparent hover:bg-slate-800/60'
-                }`}
-              >
-                <Icon className="w-4 h-4" /> {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md glass-card rounded-3xl p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-base text-white flex items-center gap-2">
-                <Settings className="w-5 h-5 text-indigo-300" /> إعدادات المنصة
-              </h2>
-              <button
-                onClick={() => setSettingsOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleChangeTeacherPin} className="space-y-3 border-b border-slate-700/50 pb-5">
-              <h3 className="font-bold text-xs text-indigo-200 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" /> إضافة / تغيير الرقم السري للمعلم
-              </h3>
-              <input
-                type="password"
-                dir="ltr"
-                required
-                value={currentPin}
-                onChange={(e) => setCurrentPin(e.target.value)}
-                placeholder="الرقم السري الحالي (الافتراضي: 10)"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
-              />
-              <input
-                type="password"
-                dir="ltr"
-                required
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value)}
-                placeholder="الرقم السري الجديد"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
-              />
-              <input
-                type="password"
-                dir="ltr"
-                required
-                value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value)}
-                placeholder="تأكيد الرقم السري الجديد"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
-              />
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold flex items-center justify-center gap-1.5"
-              >
-                <Save className="w-4 h-4" /> حفظ الرقم السري الجديد
-              </button>
-            </form>
-
-            <form onSubmit={handleSaveProfile} className="space-y-3">
-              <h3 className="font-bold text-xs text-slate-200">بيانات المعلم والمنصة</h3>
-              <input
-                value={settings.teacher_name}
-                onChange={(e) => setSettings((p) => ({ ...p, teacher_name: e.target.value }))}
-                placeholder="اسم المعلم"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-              />
-              <input
-                value={settings.subject}
-                onChange={(e) => setSettings((p) => ({ ...p, subject: e.target.value }))}
-                placeholder="المادة الدراسية"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
-              >
-                حفظ البيانات
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
-        {notice && (
-          <div
-            className={`p-3 rounded-xl text-xs font-bold border ${
-              noticeType === 'ok'
-                ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
-                : 'bg-rose-500/20 border-rose-400/30 text-rose-200'
+        <div className="p-1.5 bg-slate-900/60 flex gap-1 m-5 mb-0 rounded-xl border border-slate-700/60">
+          <button
+            type="button"
+            onClick={() => { setTab('teacher'); setError(''); }}
+            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${
+              tab === 'teacher' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'
             }`}
           >
-            {notice}
-          </div>
-        )}
+            دخول المعلم
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTab('student'); setError(''); }}
+            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${
+              tab === 'student' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            دخول الطالب
+          </button>
+        </div>
 
-        {tab === 'monitor' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="glass-card rounded-2xl p-4">
-                <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 live-dot" /> بيمتحن دلوقتي
-                </p>
-                <p className="text-3xl font-extrabold text-white mt-1">{activeNow}</p>
-              </div>
-              <div className="glass-card rounded-2xl p-4">
-                <p className="text-xs font-bold text-amber-300">لسه ما بدأش</p>
-                <p className="text-3xl font-extrabold text-white mt-1">{notStartedCount}</p>
-              </div>
-              <div className="glass-card rounded-2xl p-4">
-                <p className="text-xs font-bold text-indigo-300">سلّم الامتحان</p>
-                <p className="text-3xl font-extrabold text-white mt-1">{submittedCount}</p>
-              </div>
-              <div className="glass-card rounded-2xl p-4">
-                <p className="text-xs font-bold text-slate-300">إجمالي الطلاب</p>
-                <p className="text-3xl font-extrabold text-white mt-1">{students.length}</p>
-              </div>
+        <div className="p-5 sm:p-6">
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs font-bold">
+              {error}
             </div>
+          )}
 
-            <div className="glass-card rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-extrabold text-sm sm:text-base">جلسات الطلاب المباشرة</h2>
-                <button
-                  onClick={loadAll}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800/80 text-xs font-bold flex items-center gap-1"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> تحديث
-                </button>
-              </div>
-
-              {sessions.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  لا توجد جلسات امتحان نشطة حالياً. أول ما أي طالب يبدأ الامتحان بكوده هيظهر هنا لحظياً مع عدد الأسئلة المحلولة وتنبيهات الخروج من الشاشة.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {sessions.map((sess) => (
-                    <div
-                      key={sess.id}
-                      className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/50 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div>
-                        <p className="font-bold text-sm text-white">{studentName(sess.student_id)}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {examTitle(sess.exam_id)} • {groupName(sess.group_id)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                            sess.status === 'in_progress'
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-indigo-500/20 text-indigo-300'
-                          }`}
-                        >
-                          {sess.status === 'in_progress' ? 'بيمتحن الآن' : `سلّم (${sess.score ?? 0}/${sess.total_questions})`}
-                        </span>
-                        <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-200">
-                          {sess.answered_count}/{sess.total_questions}
-                        </span>
-                        {sess.tab_warnings > 0 && (
-                          <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" /> {sess.tab_warnings}
-                          </span>
-                        )}
-                        {sess.status === 'in_progress' && (
-                          <button
-                            onClick={() => handleSendWarning(sess.student_id)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[11px] font-bold"
-                          >
-                            إرسال تنبيه
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {tab === 'groups' && (
-          <div className="space-y-5">
-            <div className="grid lg:grid-cols-2 gap-4">
-              <form onSubmit={handleAddGroup} className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-indigo-300" /> إضافة مجموعة جديدة
-                </h2>
-                <input
-                  value={gName}
-                  onChange={(e) => setGName(e.target.value)}
-                  placeholder="اسم المجموعة (مثال: مجموعة سبت وثلاثاء 4م)"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                />
-                <select
-                  value={gGrade}
-                  onChange={(e) => setGGrade(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                >
-                  {GRADES.map((g) => (
-                    <option key={g} value={g}>{g}</option>
-                  ))}
-                </select>
-                <input
-                  value={gDays}
-                  onChange={(e) => setGDays(e.target.value)}
-                  placeholder="الأيام (مثال: السبت والثلاثاء)"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                />
-                <div className="grid grid-cols-2 gap-2">
+          {tab === 'teacher' ? (
+            <form onSubmit={handleTeacherLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-indigo-300" /> الرقم السري للمعلم
+                </label>
+                <div className="relative">
                   <input
-                    value={gFrom}
-                    onChange={(e) => setGFrom(e.target.value)}
-                    placeholder="من الساعة"
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                  />
-                  <input
-                    value={gTo}
-                    onChange={(e) => setGTo(e.target.value)}
-                    placeholder="إلى الساعة"
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
-                >
-                  حفظ المجموعة
-                </button>
-              </form>
-
-              <form onSubmit={handleAddStudent} className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
-                  <UserPlus className="w-4 h-4 text-emerald-300" /> تسجيل طالب جديد (هاتف + رقم سري)
-                </h2>
-                <input
-                  value={sName}
-                  onChange={(e) => setSName(e.target.value)}
-                  placeholder="اسم الطالب بالكامل"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-emerald-400"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="tel"
+                    type={showTeacherCode ? 'text' : 'password'}
                     dir="ltr"
-                    value={sPhone}
-                    onChange={(e) => setSPhone(e.target.value)}
-                    placeholder="01012345678"
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm font-mono outline-none focus:border-emerald-400"
+                    required
+                    value={teacherCode}
+                    onChange={(e) => setTeacherCode(e.target.value)}
+                    placeholder="••••"
+                    className="glass-input w-full px-4 py-3 pl-11 rounded-xl text-center text-lg font-mono font-bold"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowTeacherCode((v) => !v)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    aria-label="إظهار أو إخفاء الرقم السري"
+                  >
+                    {showTeacherCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition"
+              >
+                {loading ? 'جاري التحقق...' : 'دخول لشاشة المعلم'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleStudentLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-emerald-300" /> رقم هاتف الطالب المسجل
+                </label>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  required
+                  value={studentPhone}
+                  onChange={(e) => setStudentPhone(e.target.value)}
+                  placeholder="01012345678"
+                  className="glass-input w-full px-4 py-3 rounded-xl text-center text-base font-mono font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-emerald-300" /> الرقم السري للطالب
+                </label>
+                <div className="relative">
                   <input
-                    type="text"
+                    type={showStudentPassword ? 'text' : 'password'}
                     dir="ltr"
-                    value={sPassword}
-                    onChange={(e) => setSPassword(e.target.value)}
-                    placeholder="الرقم السري (مثال: 1234)"
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm font-mono outline-none focus:border-emerald-400"
+                    required
+                    value={studentPassword}
+                    onChange={(e) => setStudentPassword(e.target.value)}
+                    placeholder="••••"
+                    className="glass-input w-full px-4 py-3 pl-11 rounded-xl text-center text-base font-mono font-bold"
                   />
-                </div>
-                <select
-                  value={sGroupId}
-                  onChange={(e) => setSGroupId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-emerald-400"
-                >
-                  <option value="">اختر المجموعة</option>
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name} ({g.grade})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
-                >
-                  إضافة الطالب للمجموعة
-                </button>
-              </form>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {groups.length === 0 ? (
-                <div className="glass-card rounded-2xl p-6 text-xs text-slate-400 sm:col-span-2 lg:col-span-3">
-                  لسه مفيش مجموعات — استخدم النموذج اللي فوق عشان تضيف أول مجموعة.
-                </div>
-              ) : (
-                groups.map((g) => {
-                  const gStudents = students.filter((s) => s.group_id === g.id);
-                  const latestExam = exams.find((x) => x.group_id === g.id);
-                  return (
-                    <div key={g.id} className="glass-card rounded-2xl p-5 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200">
-                            {g.grade} • جلسة #{g.session_number}
-                          </span>
-                          <h3 className="font-bold text-base mt-2">{g.name}</h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            {g.days} • من {g.time_from} إلى {g.time_to}
-                          </p>
-                          <p className="text-[11px] text-emerald-300 mt-1 font-bold">
-                            عدد الطلاب: {gStudents.length}
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteGroup(g.id)}
-                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/30"
-                          title="حذف المجموعة"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleBulkSend(g.id)}
-                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold flex items-center justify-center gap-1"
-                        >
-                          <Send className="w-3.5 h-3.5" /> إرسال الأكواد
-                        </button>
-                        <button
-                          onClick={() => handleRenewCodes(g.id, latestExam?.id || '')}
-                          className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> تجديد
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {students.length > 0 && (
-              <div className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="font-extrabold text-sm">قائمة الطلاب ({students.length})</h2>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {students.map((s) => (
-                    <div
-                      key={s.id}
-                      className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <p className="font-bold text-xs text-white">{s.name}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {s.phone} • {groupName(s.group_id)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleResetStudentPassword(s.id, s.name)}
-                          className="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200 text-[10px] font-bold"
-                          title="تغيير الرقم السري"
-                        >
-                          الرقم السري
-                        </button>
-                        <button
-                          onClick={() => handleDeleteStudent(s.id)}
-                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300"
-                          title="حذف الطالب"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'content' && (
-          <div className="space-y-5">
-            <form onSubmit={handleAddContent} className="glass-card rounded-2xl p-5 space-y-3">
-              <h2 className="font-extrabold text-sm flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-indigo-300" /> إضافة محتوى جديد (فيديو / لايف / كتاب / تصوير)
-              </h2>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(
-                  [
-                    { id: 'video', label: 'فيديو شرح', icon: Video },
-                    { id: 'live', label: 'بث لايف', icon: Radio },
-                    { id: 'book', label: 'كتاب PDF', icon: BookOpen },
-                    { id: 'captured', label: 'تصوير / سبورة', icon: Camera },
-                  ] as const
-                ).map((k) => {
-                  const Icon = k.icon;
-                  return (
-                    <button
-                      key={k.id}
-                      type="button"
-                      onClick={() => setCKind(k.id)}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 ${
-                        cKind === k.id
-                          ? 'bg-indigo-600/30 text-indigo-100 border-indigo-400/50'
-                          : 'bg-slate-900/50 text-slate-300 border-slate-700/60'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" /> {k.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <input
-                  value={cTitle}
-                  onChange={(e) => setCTitle(e.target.value)}
-                  placeholder="العنوان (مثال: شرح قانون أوم)"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                />
-                <input
-                  value={cMeta}
-                  onChange={(e) => setCMeta(e.target.value)}
-                  placeholder="المدة أو عدد الصفحات (مثال: 42 دقيقة)"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-                />
-              </div>
-
-              <input
-                value={cUrl}
-                onChange={(e) => setCUrl(e.target.value)}
-                placeholder="رابط الفيديو / ملف PDF / البث المباشر (https://...)"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
-              />
-
-              <textarea
-                value={cDesc}
-                onChange={(e) => setCDesc(e.target.value)}
-                rows={2}
-                placeholder="وصف مختصر (اختياري)"
-                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-              />
-
-              <div className="grid sm:grid-cols-3 gap-3">
-                <select
-                  value={cScope}
-                  onChange={(e) => {
-                    const next = e.target.value as TargetScope;
-                    setCScope(next);
-                    if (next === 'grade') setCTargetId(GRADES[3]);
-                    else if (next === 'group') setCTargetId(groups[0]?.id || '');
-                    else setCTargetId(students[0]?.id || '');
-                  }}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-                >
-                  <option value="grade">تخصيص لصف كامل</option>
-                  <option value="group">تخصيص لمجموعة محددة</option>
-                  <option value="student">تخصيص لطالب واحد فقط</option>
-                </select>
-
-                <select
-                  value={cTargetId}
-                  onChange={(e) => setCTargetId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-                >
-                  {cScope === 'grade' &&
-                    GRADES.map((g) => (
-                      <option key={g} value={g}>{g}</option>
-                    ))}
-                  {cScope === 'group' && (
-                    <>
-                      <option value="">اختر المجموعة</option>
-                      {groups.map((g) => (
-                        <option key={g.id} value={g.id}>{g.name}</option>
-                      ))}
-                    </>
-                  )}
-                  {cScope === 'student' && (
-                    <>
-                      <option value="">اختر الطالب</option>
-                      {students.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </>
-                  )}
-                </select>
-
-                <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={cPaid}
-                      onChange={(e) => setCPaid(e.target.checked)}
-                      className="accent-indigo-500 w-4 h-4"
-                    />
-                    مدفوع
-                  </label>
-                  {cPaid && (
-                    <input
-                      type="number"
-                      value={cPrice}
-                      onChange={(e) => setCPrice(e.target.value)}
-                      placeholder="السعر"
-                      className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
-                    />
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowStudentPassword((v) => !v)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    aria-label="إظهار أو إخفاء الرقم السري"
+                  >
+                    {showStudentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
+                disabled={loading}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition"
               >
-                نشر المحتوى
+                {loading ? 'جاري الدخول...' : 'دخول لشاشة الطالب'}
               </button>
             </form>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {contents.length === 0 ? (
-                <div className="glass-card rounded-2xl p-6 text-xs text-slate-400 sm:col-span-2 lg:col-span-3">
-                  لا يوجد محتوى منشور بعد. أضف أول فيديو أو كتاب PDF أو بث لايف من النموذج أعلاه.
-                </div>
-              ) : (
-                contents.map((item) => (
-                  <div key={item.id} className="glass-card rounded-2xl p-4 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200">
-                            {KIND_LABELS[item.kind]}
-                          </span>
-                          <span
-                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                              item.is_paid
-                                ? 'bg-amber-500/20 text-amber-200'
-                                : 'bg-emerald-500/20 text-emerald-200'
-                            }`}
-                          >
-                            {item.is_paid ? `${item.price} ج.م` : 'مجاني'}
-                          </span>
-                        </div>
-                        <h3 className="font-bold text-sm mt-2">{item.title}</h3>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {targetLabel(item)} {item.meta ? `• ${item.meta}` : ''}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteContent(item.id)}
-                        className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300"
-                        title="حذف المحتوى"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {item.kind === 'live' && (
-                      <button
-                        onClick={() => handleToggleLive(item)}
-                        className={`w-full py-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 ${
-                          item.is_live_now
-                            ? 'bg-emerald-600/30 text-emerald-200 border border-emerald-400/40'
-                            : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        <Radio className="w-3.5 h-3.5" />
-                        {item.is_live_now ? 'البث شغّال الآن (اضغط للإيقاف)' : 'تشغيل البث المباشر'}
-                      </button>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-
-        {tab === 'exams' && (
-          <div className="space-y-5">
-            <div className="grid lg:grid-cols-2 gap-4">
-              <form onSubmit={handleAddExam} className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-indigo-300" /> إنشاء امتحان جديد
-                </h2>
-                <input
-                  value={eTitle}
-                  onChange={(e) => setETitle(e.target.value)}
-                  placeholder="عنوان الامتحان (مثال: اختبار الفصل الأول)"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={eGroupId}
-                    onChange={(e) => setEGroupId(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-                  >
-                    <option value="">اختر المجموعة</option>
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>{g.name}</option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    value={eDuration}
-                    onChange={(e) => setEDuration(e.target.value)}
-                    placeholder="المدة بالدقائق"
-                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-200">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={eShuffleQ}
-                      onChange={(e) => setEShuffleQ(e.target.checked)}
-                      className="accent-indigo-500 w-4 h-4"
-                    />
-                    خلط ترتيب الأسئلة عشوائياً
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={eShuffleO}
-                      onChange={(e) => setEShuffleO(e.target.checked)}
-                      className="accent-indigo-500 w-4 h-4"
-                    />
-                    خلط ترتيب الاختيارات
-                  </label>
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
-                >
-                  إنشاء الامتحان
-                </button>
-              </form>
-
-              <form onSubmit={handleAddQuestion} className="glass-card rounded-2xl p-5 space-y-2.5">
-                <h2 className="font-extrabold text-sm">إضافة سؤال لامتحان</h2>
-                <select
-                  value={qExamId}
-                  onChange={(e) => setQExamId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
-                >
-                  <option value="">اختر الامتحان</option>
-                  {exams.map((x) => (
-                    <option key={x.id} value={x.id}>{x.title}</option>
-                  ))}
-                </select>
-                <input
-                  value={qText}
-                  onChange={(e) => setQText(e.target.value)}
-                  placeholder="نص السؤال"
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={qOpt0} onChange={(e) => setQOpt0(e.target.value)} placeholder="اختيار 1" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
-                  <input value={qOpt1} onChange={(e) => setQOpt1(e.target.value)} placeholder="اختيار 2" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
-                  <input value={qOpt2} onChange={(e) => setQOpt2(e.target.value)} placeholder="اختيار 3" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
-                  <input value={qOpt3} onChange={(e) => setQOpt3(e.target.value)} placeholder="اختيار 4" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
-                </div>
-                <select
-                  value={qCorrect}
-                  onChange={(e) => setQCorrect(Number(e.target.value))}
-                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs"
-                >
-                  <option value={0}>الإجابة الصحيحة: اختيار 1</option>
-                  <option value={1}>الإجابة الصحيحة: اختيار 2</option>
-                  <option value={2}>الإجابة الصحيحة: اختيار 3</option>
-                  <option value={3}>الإجابة الصحيحة: اختيار 4</option>
-                </select>
-                <button
-                  type="submit"
-                  className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
-                >
-                  حفظ السؤال
-                </button>
-              </form>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {exams.map((x) => {
-                const qCount = questions.filter((q) => q.exam_id === x.id).length;
-                const activeCodes = codes.filter((c) => c.exam_id === x.id && !c.used).length;
-                return (
-                  <div key={x.id} className="glass-card rounded-2xl p-4 space-y-3">
-                    <div>
-                      <h3 className="font-bold text-sm text-white">{x.title}</h3>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        {groupName(x.group_id)} • {x.duration_min} د • {qCount} أسئلة
-                      </p>
-                      <p className="text-[11px] text-indigo-300 font-bold mt-1">
-                        أكواد جلسة فعّالة الآن: {activeCodes}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleRenewCodes(x.group_id, x.id)}
-                        className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> توليد أكواد
-                      </button>
-                      <button
-                        onClick={() => handleBulkSend(x.group_id)}
-                        className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold flex items-center justify-center gap-1"
-                      >
-                        <Send className="w-3.5 h-3.5" /> إرسال جماعي
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-             {codes.filter((c) => !c.used).length > 0 && (
-              <div className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="font-extrabold text-sm">الأكواد النشطة (صالح لامتحان واحد فقط)</h2>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {codes
-                    .filter((c) => !c.used)
-                    .map((c) => (
-                      <div
-                        key={c.id}
-                        className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <p className="font-bold text-xs text-white">{studentName(c.student_id)}</p>
-                          <p className="text-[11px] text-slate-400">
-                            {examTitle(c.exam_id)} • جلسة #{c.session_number}
-                          </p>
-                        </div>
-                        <span className="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">
-                          {c.code}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'controls' && (
-          <div className="glass-card rounded-2xl p-5 space-y-3 max-w-2xl">
-            <h2 className="font-extrabold text-sm">إظهار / إخفاء أقسام شاشة الطالب</h2>
-            <div className="space-y-2.5">
-              {TOGGLE_ITEMS.map((item) => {
-                const enabled = settings[item.key];
-                return (
-                  <div
-                    key={item.key}
-                    className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="font-bold text-xs text-white">{item.label}</p>
-                      <p className="text-[11px] text-slate-400">{item.desc}</p>
-                    </div>
-                    <button
-                      onClick={() => handleToggleSetting(item.key)}
-                      className={`w-12 h-7 rounded-full transition relative shrink-0 ${
-                        enabled ? 'bg-emerald-500' : 'bg-slate-700'
-                      }`}
-                      aria-label={item.label}
-                    >
-                      <span
-                        className={`absolute top-1 w-5 h-5 rounded-full bg-white transition ${
-                          enabled ? 'right-1' : 'right-6'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }
