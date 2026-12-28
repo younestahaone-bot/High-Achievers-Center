@@ -601,8 +601,9 @@ export default function TeacherPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSettingsOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-
-                 <Settings className="w-4 h-4" /> إعدادات المنصة
+                            className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-100 text-xs font-bold flex items-center gap-1.5"
+            >
+              <Settings className="w-4 h-4" /> إعدادات المنصة
             </button>
             <button
               onClick={() => {
