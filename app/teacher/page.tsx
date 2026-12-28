@@ -1011,8 +1011,394 @@ export default function TeacherPage() {
               <h2 className="font-extrabold text-sm flex items-center gap-1.5">
                 <Plus className="w-4 h-4 text-indigo-300" /> إضافة محتوى جديد (فيديو / لايف / كتاب / تصوير)
               </h2>
-
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(
                   [
-                    { id: 'video', label
+                    { id: 'video', label: 'فيديو شرح', icon: Video },
+                    { id: 'live', label: 'بث لايف', icon: Radio },
+                    { id: 'book', label: 'كتاب PDF', icon: BookOpen },
+                    { id: 'captured', label: 'تصوير / سبورة', icon: Camera },
+                  ] as const
+                ).map((k) => {
+                  const Icon = k.icon;
+                  return (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => setCKind(k.id)}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 ${
+                        cKind === k.id
+                          ? 'bg-indigo-600/30 text-indigo-100 border-indigo-400/50'
+                          : 'bg-slate-900/50 text-slate-300 border-slate-700/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" /> {k.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  value={cTitle}
+                  onChange={(e) => setCTitle(e.target.value)}
+                  placeholder="العنوان (مثال: شرح قانون أوم)"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                />
+                <input
+                  value={cMeta}
+                  onChange={(e) => setCMeta(e.target.value)}
+                  placeholder="المدة أو عدد الصفحات (مثال: 42 دقيقة)"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                />
+              </div>
+
+              <input
+                value={cUrl}
+                onChange={(e) => setCUrl(e.target.value)}
+                placeholder="رابط الفيديو / ملف PDF / البث المباشر (https://...)"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+              />
+
+              <textarea
+                value={cDesc}
+                onChange={(e) => setCDesc(e.target.value)}
+                rows={2}
+                placeholder="وصف مختصر (اختياري)"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+              />
+
+              <div className="grid sm:grid-cols-3 gap-3">
+                <select
+                  value={cScope}
+                  onChange={(e) => {
+                    const next = e.target.value as TargetScope;
+                    setCScope(next);
+                    if (next === 'grade') setCTargetId(GRADES[3]);
+                    else if (next === 'group') setCTargetId(groups[0]?.id || '');
+                    else setCTargetId(students[0]?.id || '');
+                  }}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+                >
+                  <option value="grade">تخصيص لصف كامل</option>
+                  <option value="group">تخصيص لمجموعة محددة</option>
+                  <option value="student">تخصيص لطالب واحد فقط</option>
+                </select>
+
+                <select
+                  value={cTargetId}
+                  onChange={(e) => setCTargetId(e.target.value)}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+                >
+                  {cScope === 'grade' &&
+                    GRADES.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  {cScope === 'group' && (
+                    <>
+                      <option value="">اختر المجموعة</option>
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>{g.name}</option>
+                      ))}
+                    </>
+                  )}
+                  {cScope === 'student' && (
+                    <>
+                      <option value="">اختر الطالب</option>
+                      {students.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </>
+                  )}
+                </select>
+
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={cPaid}
+                      onChange={(e) => setCPaid(e.target.checked)}
+                      className="accent-indigo-500 w-4 h-4"
+                    />
+                    مدفوع
+                  </label>
+                  {cPaid && (
+                    <input
+                      type="number"
+                      value={cPrice}
+                      onChange={(e) => setCPrice(e.target.value)}
+                      placeholder="السعر"
+                      className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
+              >
+                نشر المحتوى
+              </button>
+            </form>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {contents.length === 0 ? (
+                <div className="glass-card rounded-2xl p-6 text-xs text-slate-400 sm:col-span-2 lg:col-span-3">
+                  لا يوجد محتوى منشور بعد. أضف أول فيديو أو كتاب PDF أو بث لايف من النموذج أعلاه.
+                </div>
+              ) : (
+                contents.map((item) => (
+                  <div key={item.id} className="glass-card rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200">
+                            {KIND_LABELS[item.kind]}
+                          </span>
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              item.is_paid
+                                ? 'bg-amber-500/20 text-amber-200'
+                                : 'bg-emerald-500/20 text-emerald-200'
+                            }`}
+                          >
+                            {item.is_paid ? `${item.price} ج.م` : 'مجاني'}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-sm mt-2">{item.title}</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {targetLabel(item)} {item.meta ? `• ${item.meta}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteContent(item.id)}
+                        className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300"
+                        title="حذف المحتوى"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {item.kind === 'live' && (
+                      <button
+                        onClick={() => handleToggleLive(item)}
+                        className={`w-full py-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 ${
+                          item.is_live_now
+                            ? 'bg-emerald-600/30 text-emerald-200 border border-emerald-400/40'
+                            : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <Radio className="w-3.5 h-3.5" />
+                        {item.is_live_now ? 'البث شغّال الآن (اضغط للإيقاف)' : 'تشغيل البث المباشر'}
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'exams' && (
+          <div className="space-y-5">
+            <div className="grid lg:grid-cols-2 gap-4">
+              <form onSubmit={handleAddExam} className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-indigo-300" /> إنشاء امتحان جديد
+                </h2>
+                <input
+                  value={eTitle}
+                  onChange={(e) => setETitle(e.target.value)}
+                  placeholder="عنوان الامتحان (مثال: اختبار الفصل الأول)"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={eGroupId}
+                    onChange={(e) => setEGroupId(e.target.value)}
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+                  >
+                    <option value="">اختر المجموعة</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    value={eDuration}
+                    onChange={(e) => setEDuration(e.target.value)}
+                    placeholder="المدة بالدقائق"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-200">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={eShuffleQ}
+                      onChange={(e) => setEShuffleQ(e.target.checked)}
+                      className="accent-indigo-500 w-4 h-4"
+                    />
+                    خلط ترتيب الأسئلة عشوائياً
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={eShuffleO}
+                      onChange={(e) => setEShuffleO(e.target.checked)}
+                      className="accent-indigo-500 w-4 h-4"
+                    />
+                    خلط ترتيب الاختيارات
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
+                >
+                  إنشاء الامتحان
+                </button>
+              </form>
+
+              <form onSubmit={handleAddQuestion} className="glass-card rounded-2xl p-5 space-y-2.5">
+                <h2 className="font-extrabold text-sm">إضافة سؤال لامتحان</h2>
+                <select
+                  value={qExamId}
+                  onChange={(e) => setQExamId(e.target.value)}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
+                >
+                  <option value="">اختر الامتحان</option>
+                  {exams.map((x) => (
+                    <option key={x.id} value={x.id}>{x.title}</option>
+                  ))}
+                </select>
+                <input
+                  value={qText}
+                  onChange={(e) => setQText(e.target.value)}
+                  placeholder="نص السؤال"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={qOpt0} onChange={(e) => setQOpt0(e.target.value)} placeholder="اختيار 1" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
+                  <input value={qOpt1} onChange={(e) => setQOpt1(e.target.value)} placeholder="اختيار 2" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
+                  <input value={qOpt2} onChange={(e) => setQOpt2(e.target.value)} placeholder="اختيار 3" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
+                  <input value={qOpt3} onChange={(e) => setQOpt3(e.target.value)} placeholder="اختيار 4" className="rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs" />
+                </div>
+                <select
+                  value={qCorrect}
+                  onChange={(e) => setQCorrect(Number(e.target.value))}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs"
+                >
+                  <option value={0}>الإجابة الصحيحة: اختيار 1</option>
+                  <option value={1}>الإجابة الصحيحة: اختيار 2</option>
+                  <option value={2}>الإجابة الصحيحة: اختيار 3</option>
+                  <option value={3}>الإجابة الصحيحة: اختيار 4</option>
+                </select>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
+                >
+                  حفظ السؤال
+                </button>
+              </form>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {exams.map((x) => {
+                const qCount = questions.filter((q) => q.exam_id === x.id).length;
+                const activeCodes = codes.filter((c) => c.exam_id === x.id && !c.used).length;
+                return (
+                  <div key={x.id} className="glass-card rounded-2xl p-4 space-y-3">
+                    <div>
+                      <h3 className="font-bold text-sm text-white">{x.title}</h3>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {groupName(x.group_id)} • {x.duration_min} د • {qCount} أسئلة
+                      </p>
+                      <p className="text-[11px] text-indigo-300 font-bold mt-1">
+                        أكواد جلسة فعّالة الآن: {activeCodes}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleRenewCodes(x.group_id, x.id)}
+                        className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" /> توليد أكواد
+                      </button>
+                      <button
+                        onClick={() => handleBulkSend(x.group_id)}
+                        className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold flex items-center justify-center gap-1"
+                      >
+                        <Send className="w-3.5 h-3.5" /> إرسال جماعي
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+             {codes.filter((c) => !c.used).length > 0 && (
+              <div className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="font-extrabold text-sm">الأكواد النشطة (صالح لامتحان واحد فقط)</h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {codes
+                    .filter((c) => !c.used)
+                    .map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <p className="font-bold text-xs text-white">{studentName(c.student_id)}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {examTitle(c.exam_id)} • جلسة #{c.session_number}
+                          </p>
+                        </div>
+                        <span className="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">
+                          {c.code}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'controls' && (
+          <div className="glass-card rounded-2xl p-5 space-y-3 max-w-2xl">
+            <h2 className="font-extrabold text-sm">إظهار / إخفاء أقسام شاشة الطالب</h2>
+            <div className="space-y-2.5">
+              {TOGGLE_ITEMS.map((item) => {
+                const enabled = settings[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-bold text-xs text-white">{item.label}</p>
+                      <p className="text-[11px] text-slate-400">{item.desc}</p>
+                    </div>
+                    <button
+                      onClick={() => handleToggleSetting(item.key)}
+                      className={`w-12 h-7 rounded-full transition relative shrink-0 ${
+                        enabled ? 'bg-emerald-500' : 'bg-slate-700'
+                      }`}
+                      aria-label={item.label}
+                    >
+                      <span
+                        className={`absolute top-1 w-5 h-5 rounded-full bg-white transition ${
+                          enabled ? 'right-1' : 'right-6'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
