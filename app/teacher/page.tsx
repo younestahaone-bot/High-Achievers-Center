@@ -602,4 +602,417 @@ export default function TeacherPage() {
             <button
               onClick={() => setSettingsOpen(true)}
               className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-
-            
+                 <Settings className="w-4 h-4" /> إعدادات المنصة
+            </button>
+            <button
+              onClick={() => {
+                sessionStorage.clear();
+                router.push('/');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" /> خروج
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 py-2 flex gap-1.5 overflow-x-auto border-t border-slate-700/40">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition ${
+                  tab === t.id
+                    ? 'bg-indigo-600/30 text-indigo-200 border-indigo-400/40'
+                    : 'text-slate-300 border-transparent hover:bg-slate-800/60'
+                }`}
+              >
+                <Icon className="w-4 h-4" /> {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md glass-card rounded-3xl p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-base text-white flex items-center gap-2">
+                <Settings className="w-5 h-5 text-indigo-300" /> إعدادات المنصة
+              </h2>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangeTeacherPin} className="space-y-3 border-b border-slate-700/50 pb-5">
+              <h3 className="font-bold text-xs text-indigo-200 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" /> إضافة / تغيير الرقم السري للمعلم
+              </h3>
+              <input
+                type="password"
+                dir="ltr"
+                required
+                value={currentPin}
+                onChange={(e) => setCurrentPin(e.target.value)}
+                placeholder="الرقم السري الحالي (الافتراضي: 10)"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
+              />
+              <input
+                type="password"
+                dir="ltr"
+                required
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value)}
+                placeholder="الرقم السري الجديد"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
+              />
+              <input
+                type="password"
+                dir="ltr"
+                required
+                value={confirmPin}
+                onChange={(e) => setConfirmPin(e.target.value)}
+                placeholder="تأكيد الرقم السري الجديد"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm text-center font-mono"
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-4 h-4" /> حفظ الرقم السري الجديد
+              </button>
+            </form>
+
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              <h3 className="font-bold text-xs text-slate-200">بيانات المعلم والمنصة</h3>
+              <input
+                value={settings.teacher_name}
+                onChange={(e) => setSettings((p) => ({ ...p, teacher_name: e.target.value }))}
+                placeholder="اسم المعلم"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+              />
+              <input
+                value={settings.subject}
+                onChange={(e) => setSettings((p) => ({ ...p, subject: e.target.value }))}
+                placeholder="المادة الدراسية"
+                className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
+              >
+                حفظ البيانات
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
+        {notice && (
+          <div
+            className={`p-3 rounded-xl text-xs font-bold border ${
+              noticeType === 'ok'
+                ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
+                : 'bg-rose-500/20 border-rose-400/30 text-rose-200'
+            }`}
+          >
+            {notice}
+          </div>
+        )}
+
+        {tab === 'monitor' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="glass-card rounded-2xl p-4">
+                <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 live-dot" /> بيمتحن دلوقتي
+                </p>
+                <p className="text-3xl font-extrabold text-white mt-1">{activeNow}</p>
+              </div>
+              <div className="glass-card rounded-2xl p-4">
+                <p className="text-xs font-bold text-amber-300">لسه ما بدأش</p>
+                <p className="text-3xl font-extrabold text-white mt-1">{notStartedCount}</p>
+              </div>
+              <div className="glass-card rounded-2xl p-4">
+                <p className="text-xs font-bold text-indigo-300">سلّم الامتحان</p>
+                <p className="text-3xl font-extrabold text-white mt-1">{submittedCount}</p>
+              </div>
+              <div className="glass-card rounded-2xl p-4">
+                <p className="text-xs font-bold text-slate-300">إجمالي الطلاب</p>
+                <p className="text-3xl font-extrabold text-white mt-1">{students.length}</p>
+              </div>
+            </div>
+
+            <div className="glass-card rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-extrabold text-sm sm:text-base">جلسات الطلاب المباشرة</h2>
+                <button
+                  onClick={loadAll}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800/80 text-xs font-bold flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> تحديث
+                </button>
+              </div>
+
+              {sessions.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  لا توجد جلسات امتحان نشطة حالياً. أول ما أي طالب يبدأ الامتحان بكوده هيظهر هنا لحظياً مع عدد الأسئلة المحلولة وتنبيهات الخروج من الشاشة.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {sessions.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/50 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="font-bold text-sm text-white">{studentName(sess.student_id)}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {examTitle(sess.exam_id)} • {groupName(sess.group_id)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                            sess.status === 'in_progress'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-indigo-500/20 text-indigo-300'
+                          }`}
+                        >
+                          {sess.status === 'in_progress' ? 'بيمتحن الآن' : `سلّم (${sess.score ?? 0}/${sess.total_questions})`}
+                        </span>
+                        <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-200">
+                          {sess.answered_count}/{sess.total_questions}
+                        </span>
+                        {sess.tab_warnings > 0 && (
+                          <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3" /> {sess.tab_warnings}
+                          </span>
+                        )}
+                        {sess.status === 'in_progress' && (
+                          <button
+                            onClick={() => handleSendWarning(sess.student_id)}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[11px] font-bold"
+                          >
+                            إرسال تنبيه
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'groups' && (
+          <div className="space-y-5">
+            <div className="grid lg:grid-cols-2 gap-4">
+              <form onSubmit={handleAddGroup} className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-indigo-300" /> إضافة مجموعة جديدة
+                </h2>
+                <input
+                  value={gName}
+                  onChange={(e) => setGName(e.target.value)}
+                  placeholder="اسم المجموعة (مثال: مجموعة سبت وثلاثاء 4م)"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                />
+                <select
+                  value={gGrade}
+                  onChange={(e) => setGGrade(e.target.value)}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                >
+                  {GRADES.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+                <input
+                  value={gDays}
+                  onChange={(e) => setGDays(e.target.value)}
+                  placeholder="الأيام (مثال: السبت والثلاثاء)"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={gFrom}
+                    onChange={(e) => setGFrom(e.target.value)}
+                    placeholder="من الساعة"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                  />
+                  <input
+                    value={gTo}
+                    onChange={(e) => setGTo(e.target.value)}
+                    placeholder="إلى الساعة"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
+                >
+                  حفظ المجموعة
+                </button>
+              </form>
+
+              <form onSubmit={handleAddStudent} className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="font-extrabold text-sm flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-emerald-300" /> تسجيل طالب جديد (هاتف + رقم سري)
+                </h2>
+                <input
+                  value={sName}
+                  onChange={(e) => setSName(e.target.value)}
+                  placeholder="اسم الطالب بالكامل"
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-emerald-400"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={sPhone}
+                    onChange={(e) => setSPhone(e.target.value)}
+                    placeholder="01012345678"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm font-mono outline-none focus:border-emerald-400"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={sPassword}
+                    onChange={(e) => setSPassword(e.target.value)}
+                    placeholder="الرقم السري (مثال: 1234)"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm font-mono outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <select
+                  value={sGroupId}
+                  onChange={(e) => setSGroupId(e.target.value)}
+                  className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-emerald-400"
+                >
+                  <option value="">اختر المجموعة</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.grade})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
+                >
+                  إضافة الطالب للمجموعة
+                </button>
+              </form>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groups.length === 0 ? (
+                <div className="glass-card rounded-2xl p-6 text-xs text-slate-400 sm:col-span-2 lg:col-span-3">
+                  لسه مفيش مجموعات — استخدم النموذج اللي فوق عشان تضيف أول مجموعة.
+                </div>
+              ) : (
+                groups.map((g) => {
+                  const gStudents = students.filter((s) => s.group_id === g.id);
+                  const latestExam = exams.find((x) => x.group_id === g.id);
+                  return (
+                    <div key={g.id} className="glass-card rounded-2xl p-5 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200">
+                            {g.grade} • جلسة #{g.session_number}
+                          </span>
+                          <h3 className="font-bold text-base mt-2">{g.name}</h3>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {g.days} • من {g.time_from} إلى {g.time_to}
+                          </p>
+                          <p className="text-[11px] text-emerald-300 mt-1 font-bold">
+                            عدد الطلاب: {gStudents.length}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteGroup(g.id)}
+                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/30"
+                          title="حذف المجموعة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleBulkSend(g.id)}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold flex items-center justify-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" /> إرسال الأكواد
+                        </button>
+                        <button
+                          onClick={() => handleRenewCodes(g.id, latestExam?.id || '')}
+                          className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> تجديد
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {students.length > 0 && (
+              <div className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="font-extrabold text-sm">قائمة الطلاب ({students.length})</h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {students.map((s) => (
+                    <div
+                      key={s.id}
+                      className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="font-bold text-xs text-white">{s.name}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {s.phone} • {groupName(s.group_id)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleResetStudentPassword(s.id, s.name)}
+                          className="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200 text-[10px] font-bold"
+                          title="تغيير الرقم السري"
+                        >
+                          الرقم السري
+                        </button>
+                        <button
+                          onClick={() => handleDeleteStudent(s.id)}
+                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300"
+                          title="حذف الطالب"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'content' && (
+          <div className="space-y-5">
+            <form onSubmit={handleAddContent} className="glass-card rounded-2xl p-5 space-y-3">
+              <h2 className="font-extrabold text-sm flex items-center gap-1.5">
+                <Plus className="w-4 h-4 text-indigo-300" /> إضافة محتوى جديد (فيديو / لايف / كتاب / تصوير)
+              </h2>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    { id: 'video', label
