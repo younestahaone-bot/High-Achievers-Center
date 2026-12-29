@@ -149,6 +149,7 @@ export default function StudentPage() {
   const [payRef, setPayRef] = useState('');
   const [payReceiptFile, setPayReceiptFile] = useState<File | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
+  const [payModalErr, setPayModalErr] = useState('');
 
   // Exam state
   const [examCode, setExamCode] = useState('');
@@ -453,34 +454,44 @@ export default function StudentPage() {
   async function handleSubmitPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!student || !payItem || !isSupabaseConfigured) return;
+    setPayModalErr('');
     const senderPhone = normalizeDigits(payPhone).replace(/\s+/g, '');
     const refCode = normalizeDigits(payRef);
     if (!senderPhone && !refCode) {
-      flash('err', 'أدخل رقم الهاتف المحوّل منه أو رقم العملية.');
+      setPayModalErr('أدخل رقم الهاتف المحوّل منه أو رقم العملية أولاً.');
       return;
     }
 
     setPaySubmitting(true);
     try {
       let receiptUrl: string | null = null;
+      let receiptNote = '';
       if (payReceiptFile) {
-        const ext = payReceiptFile.name.split('.').pop() || 'jpg';
-        const path = `receipts/${student.id}_${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from('platform-media')
-          .upload(path, payReceiptFile, { upsert: true });
-        if (upErr) {
-          flash('err', `تعذر رفع صورة الإيصال: ${upErr.message}`);
-          return;
+        try {
+          const ext = (payReceiptFile.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
+          const path = `receipts/${student.id}_${Date.now()}.${ext}`;
+          const uploadPromise = supabase.storage
+            .from('platform-media')
+            .upload(path, payReceiptFile, { upsert: true });
+          const timeoutPromise = new Promise<{ error: { message: string } }>((resolve) =>
+            setTimeout(() => resolve({ error: { message: 'timeout' } }), 12000)
+          );
+          const upRes = await Promise.race([uploadPromise, timeoutPromise]);
+          if (upRes.error) {
+            receiptNote = ' (تم إرسال الطلب بدون صورة الإيصال بسبب بطء الشبكة)';
+          } else {
+            const { data: pub } = supabase.storage.from('platform-media').getPublicUrl(path);
+            receiptUrl = pub.publicUrl;
+          }
+        } catch {
+          receiptNote = ' (تعذر رفع الإيصال لكن تم إرسال بيانات التحويل)';
         }
-        const { data: pub } = supabase.storage.from('platform-media').getPublicUrl(path);
-        receiptUrl = pub.publicUrl;
       }
 
       const { error: insErr } = await supabase.from('payment_requests').insert({
         student_id: student.id,
         content_id: payItem.id,
-        amount: payItem.price,
+        amount: Number(payItem.price) || 0,
         method: payMethod,
         sender_phone: senderPhone,
         reference_code: refCode,
@@ -489,22 +500,25 @@ export default function StudentPage() {
       });
 
       if (insErr) {
-        flash('err', `تعذر إرسال طلب الدفع: ${insErr.message}`);
+        setPayModalErr(`تعذر إرسال طلب الدفع: ${insErr.message}`);
         return;
       }
 
       await supabase.from('direct_messages').insert({
         student_id: student.id,
         sender: 'student',
-        body: `طلب تفعيل كورس مدفوع: "${payItem.title}" بمبلغ ${payItem.price} ج.م عبر ${payMethod} (من: ${senderPhone || '—'} / عملية: ${refCode || '—'}).`,
+        body: `طلب تفعيل كورس مدفوع: "${payItem.title}" بمبلغ ${payItem.price} ج.م عبر ${payMethod} (من: ${senderPhone || '—'} / عملية: ${refCode || '—'}).${receiptNote}`,
       });
 
-      flash('ok', 'تم إرسال طلب الدفع للمعلم! سيتم فتح الكورس فور المراجعة.');
+      flash('ok', `تم إرسال طلب الدفع للمعلم بنجاح!${receiptNote}`);
       setPayItem(null);
       setPayPhone('');
       setPayRef('');
       setPayReceiptFile(null);
+      setPayModalErr('');
       await loadData(student);
+    } catch (err) {
+      setPayModalErr(`حدث خطأ أثناء الإرسال: ${err instanceof Error ? err.message : 'حاول مرة أخرى'}`);
     } finally {
       setPaySubmitting(false);
     }
@@ -950,7 +964,7 @@ export default function StudentPage() {
           <div className="w-full max-w-md glass-card rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-white">الاشتراك بالتحويل الإلكتروني</h3>
-              <button onClick={() => setPayItem(null)} className="text-slate-400 hover:text-white">
+              <button onClick={() => { setPayItem(null); setPayModalErr(''); }} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1041,6 +1055,12 @@ export default function StudentPage() {
                   />
                 </label>
               </div>
+
+              {payModalErr && (
+                <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 px-3 py-2 text-xs font-bold">
+                  {payModalErr}
+                </div>
+              )}
 
               <button
                 type="submit"
