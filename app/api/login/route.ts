@@ -17,9 +17,9 @@ function signSession(payload: Record<string, string>, secret: string): string {
 
 export async function POST(req: Request) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const sessionSecret = process.env.SESSION_SECRET;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const sessionSecret = process.env.SESSION_SECRET?.trim();
 
     if (!supabaseUrl || !serviceKey || !sessionSecret) {
       return NextResponse.json(
@@ -46,7 +46,13 @@ export async function POST(req: Request) {
         .eq('id', 1)
         .maybeSingle();
 
-      if (error || !settings || normalizeDigits(String(settings.platform_code)) !== pin) {
+      if (error) {
+        return NextResponse.json({ error: `خطأ من قاعدة البيانات: ${error.message}` }, { status: 500 });
+      }
+      if (!settings) {
+        return NextResponse.json({ error: 'لم يتم العثور على إعدادات المعلم (id=1).' }, { status: 404 });
+      }
+      if (normalizeDigits(String(settings.platform_code)) !== pin) {
         return NextResponse.json({ error: 'الرقم السري للمعلم غير صحيح.' }, { status: 401 });
       }
 
@@ -77,7 +83,10 @@ export async function POST(req: Request) {
         .eq('phone', phone)
         .maybeSingle();
 
-      if (error || !stu || normalizeDigits(String(stu.password)) !== password) {
+      if (error) {
+        return NextResponse.json({ error: `خطأ من قاعدة البيانات: ${error.message}` }, { status: 500 });
+      }
+      if (!stu || normalizeDigits(String(stu.password)) !== password) {
         return NextResponse.json({ error: 'رقم الهاتف أو كلمة المرور غير صحيحة.' }, { status: 401 });
       }
 
