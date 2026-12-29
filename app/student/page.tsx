@@ -151,6 +151,13 @@ export default function StudentPage() {
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payModalErr, setPayModalErr] = useState('');
 
+  // Live two-screen state (big teacher + small self preview + presence)
+  const [liveItem, setLiveItem] = useState<ContentItem | null>(null);
+  const [showSelfPreview, setShowSelfPreview] = useState(true);
+  const [selfCamNote, setSelfCamNote] = useState('');
+  const studentSelfVideoRef = useRef<HTMLVideoElement | null>(null);
+  const studentSelfStreamRef = useRef<MediaStream | null>(null);
+
   // Exam state
   const [examCode, setExamCode] = useState('');
   const [examLoading, setExamLoading] = useState(false);
@@ -524,6 +531,76 @@ export default function StudentPage() {
     }
   }
 
+  function getStudentStreamId(stuId: string) {
+    return `HAst${stuId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}`;
+  }
+
+  function buildStudentLiveUrl(baseUrl: string, stu: StudentProfile) {
+    if (!baseUrl.includes('vdo.ninja')) return baseUrl;
+    const streamId = getStudentStreamId(stu.id);
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const label = encodeURIComponent(stu.name);
+    if (baseUrl.includes('push=')) return baseUrl;
+    return `${baseUrl}${sep}push=${streamId}&label=${label}`;
+  }
+
+  async function openStudentLive(item: ContentItem) {
+    setLiveItem(item);
+    setShowSelfPreview(true);
+    setSelfCamNote('');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        studentSelfStreamRef.current = stream;
+        if (studentSelfVideoRef.current) studentSelfVideoRef.current.srcObject = stream;
+      }
+    } catch {
+      setSelfCamNote('لم يتم تفعيل المعاينة الصغيرة (قد يكون الهاتف يشغّل الكاميرا داخل البث فقط).');
+    }
+  }
+
+  function closeStudentLive() {
+    if (studentSelfStreamRef.current) {
+      studentSelfStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      studentSelfStreamRef.current = null;
+    }
+    if (studentSelfVideoRef.current) studentSelfVideoRef.current.srcObject = null;
+    setLiveItem(null);
+  }
+
+  useEffect(() => {
+    if (!liveItem || !student || !isSupabaseConfigured) return;
+    if (showSelfPreview && studentSelfVideoRef.current && studentSelfStreamRef.current) {
+      studentSelfVideoRef.current.srcObject = studentSelfStreamRef.current;
+    }
+    const chName = `live-presence-${student.group_id || 'general'}`;
+    const pChannel = supabase.channel(chName, {
+      config: { presence: { key: student.id } },
+    });
+    pChannel.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await pChannel.track({
+          student_id: student.id,
+          name: student.name,
+          stream_id: getStudentStreamId(student.id),
+          joined_at: new Date().toISOString(),
+        });
+      }
+    });
+    return () => {
+      pChannel.untrack();
+      supabase.removeChannel(pChannel);
+    };
+  }, [liveItem, student, showSelfPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (studentSelfStreamRef.current) {
+        studentSelfStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+    };
+  }, []);
+
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!student || !msgText.trim() || !isSupabaseConfigured) return;
@@ -793,22 +870,20 @@ export default function StudentPage() {
                               <audio controls src={item.file_url} className="w-full" />
                             )}
                             {item.kind === 'live' && item.file_url && (
-                              <div className="space-y-2">
-                                <div className="rounded-xl overflow-hidden bg-slate-950 h-[360px] border border-slate-700/60">
-                                  <iframe
-                                    src={item.file_url}
-                                    allow="camera; microphone; fullscreen; display-capture; autoplay"
-                                    className="w-full h-full border-0"
-                                    title={item.title}
-                                  />
-                                </div>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => openStudentLive(item)}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-l from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white text-xs font-extrabold"
+                                >
+                                  <Radio className="w-4 h-4" /> دخول البث المباشر (شاشة المعلم + كاميرتي)
+                                </button>
                                 <a
-                                  href={item.file_url}
+                                  href={student ? buildStudentLiveUrl(item.file_url, student) : item.file_url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold"
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" /> فتح البث في شاشة كاملة
+                                  <ExternalLink className="w-3.5 h-3.5" /> شاشة كاملة
                                 </a>
                               </div>
                             )}
@@ -1070,6 +1145,66 @@ export default function StudentPage() {
                 {paySubmitting ? 'جاري الإرسال...' : 'إرسال طلب التفعيل للمعلم'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ==================== نافذة البث المباشر بشاشتين (المعلم + كاميرتي الصغيرة) ==================== */}
+      {liveItem && student && liveItem.file_url && (
+        <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex flex-col p-3 sm:p-4 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-sm text-white flex items-center gap-1.5">
+                <Radio className="w-4 h-4 text-rose-400" /> {liveItem.title}
+              </h3>
+              <p className="text-[11px] text-emerald-300">
+                أنت ظاهر الآن للمعلم ضمن المتصلين باللايف باسم: {student.name}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowSelfPreview((v) => !v)}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-slate-100"
+              >
+                {showSelfPreview ? 'إخفاء كاميرتي الصغيرة' : 'إظهار كاميرتي الصغيرة'}
+              </button>
+              <button
+                onClick={closeStudentLive}
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1"
+              >
+                <X className="w-4 h-4" /> خروج من البث
+              </button>
+            </div>
+          </div>
+
+          <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-slate-900 border border-slate-700/70">
+            {/* الشاشة الكبيرة: المعلم والبث */}
+            <iframe
+              src={buildStudentLiveUrl(liveItem.file_url, student)}
+              allow="camera; microphone; fullscreen; display-capture; autoplay"
+              className="w-full h-full border-0"
+              title="شاشة المعلم"
+            />
+
+            {/* الشاشة الصغيرة: معاينة كاميرا الطالب للتأكد من صورته */}
+            {showSelfPreview && (
+              <div className="absolute bottom-3 left-3 w-32 sm:w-44 rounded-xl overflow-hidden bg-slate-950 border-2 border-emerald-400/80 shadow-2xl">
+                <div className="bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold text-emerald-200 flex items-center justify-between">
+                  <span>صورتك الآن</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                </div>
+                {selfCamNote ? (
+                  <p className="p-2 text-[9px] text-amber-200 leading-relaxed">{selfCamNote}</p>
+                ) : (
+                  <video
+                    ref={studentSelfVideoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="w-full aspect-[4/3] object-cover scale-x-[-1]"
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
