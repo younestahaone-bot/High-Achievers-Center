@@ -174,6 +174,9 @@ const KIND_LABELS: Record<ContentKind, string> = {
   live: 'بث لايف',
   book: 'كتاب / ملزمة PDF',
   captured: 'شرح مع تصوير',
+  audio: 'صوت MP3',
+};
+
 };
 
 const TOGGLE_ITEMS: { key: keyof Pick<
