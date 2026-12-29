@@ -1378,8 +1378,8 @@ ${url}`,
         )}
 
         {tab === 'messages' && (
-          <div className="grid lg:grid-cols-3 gap-4">
-            <div className="glass-card rounded-2xl p-4 space-y-3">
+          <div className="grid lg:grid-cols-3 gap-4 w-full min-w-0">
+            <div className="glass-card rounded-2xl p-4 space-y-3 min-w-0 overflow-hidden">
               <div className="flex items-center justify-between">
                 <h2 className="font-extrabold text-sm text-white flex items-center gap-2">
                   <MessageCircle className="w-4 h-4 text-indigo-300" /> محادثات الطلاب
@@ -1411,7 +1411,7 @@ ${url}`,
                         <button
                           key={s.id}
                           onClick={() => setActiveChatStudentId(s.id)}
-                          className={`w-full text-right rounded-xl p-3 border transition ${
+                          className={`w-full min-w-0 overflow-hidden text-right rounded-xl p-3 border transition ${
                             active
                               ? 'bg-indigo-600/30 border-indigo-400/50'
                               : 'bg-slate-900/60 border-slate-700/50 hover:bg-slate-800/70'
@@ -1440,7 +1440,7 @@ ${url}`,
               )}
             </div>
 
-            <div className="glass-card rounded-2xl p-4 lg:col-span-2 flex flex-col gap-3 min-h-[380px]">
+            <div className="glass-card rounded-2xl p-4 lg:col-span-2 flex flex-col gap-3 min-h-[380px] min-w-0 overflow-hidden">
               {!activeChatStudentId ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
                   اختر طالباً من القائمة لعرض رسائله والرد عليه.
@@ -1470,7 +1470,7 @@ ${url}`,
                         .map((m) => (
                           <div
                             key={m.id}
-                            className={`rounded-xl px-3.5 py-2.5 text-xs border max-w-[90%] whitespace-pre-wrap ${
+                            className={`rounded-xl px-3.5 py-2.5 text-xs border max-w-[92%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] overflow-hidden ${
                               m.sender === 'teacher'
                                 ? 'mr-auto bg-indigo-600/30 border-indigo-400/40 text-indigo-50'
                                 : 'ml-auto bg-slate-900/80 border-slate-700 text-slate-100'
@@ -1479,7 +1479,7 @@ ${url}`,
                             <p className="text-[10px] font-bold opacity-75 mb-0.5">
                               {m.sender === 'teacher' ? 'أنت (المعلم)' : studentName(m.student_id)}
                             </p>
-                            <p>{m.body}</p>
+                            <p className="break-words [overflow-wrap:anywhere]">{m.body}</p>
                           </div>
                         ))
                     )}
