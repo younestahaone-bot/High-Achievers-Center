@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GraduationCap, Eye, EyeOff, Lock, Phone } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 
 // تحويل الأرقام العربية (٠١٢٣٤٥٦٧٨٩) والفارسية (۰-۹) إلى إنجليزية (0-9) تلقائياً
 function normalizeDigits(value: string): string {
@@ -30,37 +29,28 @@ export default function LoginPage() {
   async function handleTeacherLogin(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    setLoading(true);
     const code = normalizeDigits(teacherCode);
+    if (!code) {
+      setError('أدخل الرقم السري للمعلم.');
+      return;
+    }
+    setLoading(true);
     try {
-      if (!isSupabaseConfigured) {
-        if (code === '10') {
-          sessionStorage.setItem('tp_role', 'teacher');
-          router.push('/teacher');
-          return;
-        }
-        setError('في وضع المعاينة أدخل الرقم السري (10) أو اربط مفاتيح Supabase في Vercel.');
-        return;
-      }
-      const { data, error: dbErr } = await supabase
-        .from('teacher_settings')
-        .select('platform_code')
-        .eq('id', 1)
-        .single();
-      if (dbErr || !data) {
-        setError(
-          dbErr
-            ? `خطأ قاعدة البيانات: ${dbErr.message}${dbErr.code ? ` (${dbErr.code})` : ''}`
-            : 'تعذر الاتصال بقاعدة البيانات.'
-        );
-        return;
-      }
-      if (code !== normalizeDigits(data.platform_code)) {
-        setError('الرقم السري للمعلم غير صحيح.');
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ role: 'teacher', pin: code }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || 'الرقم السري للمعلم غير صحيح.');
         return;
       }
       sessionStorage.setItem('tp_role', 'teacher');
       router.push('/teacher');
+    } catch {
+      setError('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
@@ -79,43 +69,23 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      if (!isSupabaseConfigured) {
-        sessionStorage.setItem('tp_role', 'student');
-        sessionStorage.setItem('tp_student_phone', phone);
-        router.push('/student');
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ role: 'student', phone, password: pass }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.student) {
+        setError(data?.error || 'رقم الهاتف أو كلمة المرور غير صحيحة.');
         return;
       }
 
-      const { data, error: dbErr } = await supabase
-        .from('students')
-        .select('id, name, phone, grade, group_id, active, password')
-        .eq('phone', phone)
-        .single();
-
-      if (dbErr || !data) {
-        setError('رقم الهاتف غير مسجل على المنصة.');
-        return;
-      }
-      if (!data.active) {
-        setError('هذا الحساب موقوف حالياً، تواصل مع المعلم.');
-        return;
-      }
-      if (pass !== normalizeDigits(data.password)) {
-        setError('الرقم السري غير صحيح.');
-        return;
-      }
-
-      const safeStudent = {
-        id: data.id,
-        name: data.name,
-        phone: data.phone,
-        grade: data.grade,
-        group_id: data.group_id,
-        active: data.active,
-      };
       sessionStorage.setItem('tp_role', 'student');
-      sessionStorage.setItem('tp_student', JSON.stringify(safeStudent));
+      sessionStorage.setItem('tp_student', JSON.stringify({ ...data.student, active: true }));
       router.push('/student');
+    } catch {
+      setError('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
