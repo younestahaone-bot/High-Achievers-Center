@@ -1005,7 +1005,7 @@ export default function StudentPage() {
                         <p className="font-bold text-[10px] mb-1 opacity-75">
                           {m.sender === 'teacher' ? 'الأستاذ' : 'أنت'}
                         </p>
-                        <p className="whitespace-pre-wrap">{m.body}</p>
+                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.body}</p>
                       </div>
                     ))
                   )}
