@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Eye, EyeOff, Lock, Phone } from 'lucide-react';
+import { GraduationCap, Eye, EyeOff, Lock, Phone, X } from 'lucide-react';
 
 // تحويل الأرقام العربية (٠١٢٣٤٥٦٧٨٩) والفارسية (۰-۹) إلى إنجليزية (0-9) تلقائياً
 function normalizeDigits(value: string): string {
@@ -25,6 +25,14 @@ export default function LoginPage() {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Forgot password modal states
+  const [resetOpen, setResetOpen] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [newTeacherPin, setNewTeacherPin] = useState('');
+  const [resetPhone, setResetPhone] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetMsg, setResetMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   async function handleTeacherLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -88,6 +96,41 @@ export default function LoginPage() {
       setError('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مرة أخرى.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setResetMsg(null);
+    setResetLoading(true);
+    try {
+      const payload =
+        tab === 'teacher'
+          ? { role: 'teacher', recoveryCode: normalizeDigits(recoveryCode), newPin: normalizeDigits(newTeacherPin) }
+          : { role: 'student', phone: normalizeDigits(resetPhone).replace(/\s+/g, '') };
+
+      const res = await fetch('/api/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setResetMsg({ type: 'err', text: data?.error || 'تعذر تنفيذ الطلب.' });
+        return;
+      }
+      setResetMsg({ type: 'ok', text: data.message || 'تم بنجاح!' });
+      if (tab === 'teacher') {
+        setTeacherCode(normalizeDigits(newTeacherPin));
+        setRecoveryCode('');
+        setNewTeacherPin('');
+      } else {
+        setResetPhone('');
+      }
+    } catch {
+      setResetMsg({ type: 'err', text: 'تعذر الاتصال بالسيرفر، تأكد من الإنترنت.' });
+    } finally {
+      setResetLoading(false);
     }
   }
 
@@ -227,8 +270,97 @@ export default function LoginPage() {
               </button>
             </form>
           )}
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setResetMsg(null);
+                setResetOpen(true);
+              }}
+              className="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline underline-offset-4"
+            >
+              نسيت الرقم السري؟
+            </button>
+          </div>
         </div>
       </div>
+
+      {resetOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm glass-card rounded-3xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm text-white">
+                {tab === 'teacher' ? 'إعادة تعيين الرقم السري للمعلم' : 'استعادة كلمة مرور الطالب'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setResetOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {resetMsg && (
+              <div
+                className={`rounded-xl px-3 py-2 text-xs font-bold border ${
+                  resetMsg.type === 'ok'
+                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                    : 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+                }`}
+              >
+                {resetMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleResetPassword} className="space-y-3">
+              {tab === 'teacher' ? (
+                <>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    أدخل كود / إجابة الاسترداد السرية الخاصة بك لتعيين رقم سري جديد فوراً.
+                  </p>
+                  <input
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value)}
+                    placeholder="كود / إجابة الاسترداد السرية"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                  />
+                  <input
+                    value={newTeacherPin}
+                    onChange={(e) => setNewTeacherPin(e.target.value)}
+                    placeholder="الرقم السري الجديد (4 خانات على الأقل)"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                  />
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    أدخل رقم هاتفك المسجل وسنرسل طلباً فورياً للمعلم لإعادة تعيين كلمة مرورك.
+                  </p>
+                  <input
+                    value={resetPhone}
+                    onChange={(e) => setResetPhone(e.target.value)}
+                    placeholder="رقم الهاتف المسجل (عربي أو إنجليزي)"
+                    className="w-full rounded-xl bg-slate-900/70 border border-slate-700 px-3 py-2.5 text-sm outline-none focus:border-indigo-400"
+                  />
+                </>
+              )}
+
+              <button
+                type="submit"
+                disabled={resetLoading}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-l from-indigo-600 to-blue-500 text-white font-extrabold text-xs"
+              >
+                {resetLoading
+                  ? 'جاري التنفيذ...'
+                  : tab === 'teacher'
+                  ? 'تغيير الرقم السري الآن'
+                  : 'إرسال طلب إعادة التعيين للمعلم'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
