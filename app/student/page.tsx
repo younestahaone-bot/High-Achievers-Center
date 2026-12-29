@@ -778,7 +778,27 @@ export default function StudentPage() {
                             {isAudioUrl && item.file_url && (
                               <audio controls src={item.file_url} className="w-full" />
                             )}
-                            {item.file_url && !isVideoFile && !isAudioUrl && (
+                            {item.kind === 'live' && item.file_url && (
+                              <div className="space-y-2">
+                                <div className="rounded-xl overflow-hidden bg-slate-950 h-[360px] border border-slate-700/60">
+                                  <iframe
+                                    src={item.file_url}
+                                    allow="camera; microphone; fullscreen; display-capture; autoplay"
+                                    className="w-full h-full border-0"
+                                    title={item.title}
+                                  />
+                                </div>
+                                <a
+                                  href={item.file_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" /> فتح البث في شاشة كاملة
+                                </a>
+                              </div>
+                            )}
+                            {item.file_url && item.kind !== 'live' && !isVideoFile && !isAudioUrl && (
                               <a
                                 href={item.file_url}
                                 target="_blank"
@@ -786,11 +806,7 @@ export default function StudentPage() {
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-bold"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                                {item.kind === 'book'
-                                  ? 'فتح / تحميل الكتاب PDF'
-                                  : item.kind === 'live'
-                                  ? 'دخول البث المباشر'
-                                  : 'فتح المحتوى'}
+                                {item.kind === 'book' ? 'فتح / تحميل الكتاب PDF' : 'فتح المحتوى'}
                               </a>
                             )}
                           </div>
