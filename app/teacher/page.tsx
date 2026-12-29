@@ -176,9 +176,6 @@ const KIND_LABELS: Record<ContentKind, string> = {
   captured: 'شرح مع تصوير',
   audio: 'صوت MP3',
 };
-
-};
-
 const TOGGLE_ITEMS: { key: keyof Pick<
   TeacherSettings,
   | 'show_free_videos'
