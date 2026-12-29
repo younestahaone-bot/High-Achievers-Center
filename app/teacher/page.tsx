@@ -773,7 +773,7 @@ export default function TeacherPage() {
     const clean = liveCustomUrl.trim();
     if (clean) return clean;
     const safeId = (gid || 'general').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || 'general';
-    return `https://meet.jit.si/HighAchievers-${safeId}`;
+    return `https://vdo.ninja/?room=HighAchievers${safeId}&cleanoutput&autostart`;
   }
 
   async function startTeacherLive() {
