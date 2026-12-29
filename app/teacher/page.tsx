@@ -237,6 +237,8 @@ export default function TeacherPage() {
   const [liveMicOn, setLiveMicOn] = useState(true);
   const [liveCustomUrl, setLiveCustomUrl] = useState('');
   const [liveMediaError, setLiveMediaError] = useState('');
+  const [liveAttendees, setLiveAttendees] = useState<{ student_id: string; name: string; stream_id: string; joined_at: string }[]>([]);
+  const [focusedStudentId, setFocusedStudentId] = useState<string>('');
   const selfVideoRef = useRef<HTMLVideoElement | null>(null);
   const selfStreamRef = useRef<MediaStream | null>(null);
   const [cFile, setCFile] = useState<File | null>(null);
@@ -373,6 +375,47 @@ export default function TeacherPage() {
       supabase.removeChannel(channel);
     };
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const chName = `live-presence-${liveGroupId || 'general'}`;
+    const pChannel = supabase.channel(chName, {
+      config: { presence: { key: 'teacher' } },
+    });
+
+    const syncAttendees = () => {
+      const state = pChannel.presenceState<{
+        student_id?: string;
+        name?: string;
+        stream_id?: string;
+        joined_at?: string;
+      }>();
+      const map = new Map<string, { student_id: string; name: string; stream_id: string; joined_at: string }>();
+      Object.values(state).forEach((entries) => {
+        entries.forEach((e) => {
+          if (e.student_id && e.name && e.stream_id) {
+            map.set(e.student_id, {
+              student_id: e.student_id,
+              name: e.name,
+              stream_id: e.stream_id,
+              joined_at: e.joined_at || '',
+            });
+          }
+        });
+      });
+      setLiveAttendees(Array.from(map.values()));
+    };
+
+    pChannel.on('presence', { event: 'sync' }, syncAttendees);
+    pChannel.on('presence', { event: 'join' }, syncAttendees);
+    pChannel.on('presence', { event: 'leave' }, syncAttendees);
+    pChannel.subscribe();
+
+    return () => {
+      supabase.removeChannel(pChannel);
+      setLiveAttendees([]);
+    };
+  }, [liveGroupId]);
 
   function ensureLive(): boolean {
     if (!isSupabaseConfigured) {
@@ -1254,13 +1297,25 @@ ${url}`,
                   </div>
                 </div>
 
-                <div className="glass-card rounded-2xl p-3 space-y-2 lg:col-span-2">
+                <div className="glass-card rounded-2xl p-3 space-y-3 lg:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5">
-                      <Radio className="w-4 h-4" /> شاشة المجموعة المتصلة بك
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5">
+                        <Radio className="w-4 h-4" />{' '}
+                        {focusedStudentId
+                          ? `شاشة الطالب: ${liveAttendees.find((a) => a.student_id === focusedStudentId)?.name || 'طالب'}`
+                          : 'شاشة المجموعة المتصلة بك'}
+                      </p>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">
+                        المتصلون الآن باللايف: {liveAttendees.length}
+                      </span>
+                    </div>
                     <a
-                      href={getGroupRoomUrl(liveGroupId)}
+                      href={
+                        focusedStudentId
+                          ? `https://vdo.ninja/?view=${liveAttendees.find((a) => a.student_id === focusedStudentId)?.stream_id || ''}&cleanoutput&autostart`
+                          : getGroupRoomUrl(liveGroupId)
+                      }
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] font-bold text-indigo-200 underline flex items-center gap-1"
@@ -1268,9 +1323,49 @@ ${url}`,
                       <ExternalLink className="w-3.5 h-3.5" /> فتح الغرفة بشاشة كاملة
                     </a>
                   </div>
+
+                  {/* اختيار الطالب لعرض كاميرته على الشاشة الثانية */}
+                  <div className="flex flex-wrap items-center gap-1.5 bg-slate-900/60 border border-slate-700/50 rounded-xl p-2">
+                    <button
+                      onClick={() => setFocusedStudentId('')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                        !focusedStudentId
+                          ? 'bg-indigo-600 text-white border-indigo-400'
+                          : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                      }`}
+                    >
+                      عرض كل المجموعة
+                    </button>
+                    {liveAttendees.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 px-2">
+                        لا يوجد طلاب داخل غرفة اللايف الآن — سيظهرون هنا فوراً بمجرد دخولهم.
+                      </span>
+                    ) : (
+                      liveAttendees.map((att) => (
+                        <button
+                          key={att.student_id}
+                          onClick={() => setFocusedStudentId(att.student_id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition flex items-center gap-1 ${
+                            focusedStudentId === att.student_id
+                              ? 'bg-emerald-600 text-white border-emerald-400'
+                              : 'bg-slate-800 text-emerald-200 border-emerald-500/30 hover:bg-emerald-600/20'
+                          }`}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          {att.name}
+                        </button>
+                      ))
+                    )}
+                  </div>
+
                   <div className="rounded-xl overflow-hidden bg-slate-950 h-[380px] sm:h-[460px] border border-slate-700/60">
                     <iframe
-                      src={getGroupRoomUrl(liveGroupId)}
+                      key={focusedStudentId || 'group'}
+                      src={
+                        focusedStudentId
+                          ? `https://vdo.ninja/?view=${liveAttendees.find((a) => a.student_id === focusedStudentId)?.stream_id || ''}&cleanoutput&autostart`
+                          : getGroupRoomUrl(liveGroupId)
+                      }
                       allow="camera; microphone; fullscreen; display-capture; autoplay"
                       className="w-full h-full border-0"
                       title="غرفة البث المباشر للمجموعة"
